@@ -1,74 +1,165 @@
 # dwg-read
 
-让任何 LLM 精准读 DWG 图纸。本地纯标准库解析器（头 / 段表 / Handles / 对象 / 文本 / 块）输出结构化 JSON / Markdown；可选 `--oda` 对接任意自建高精度转换服务（ODA + ezdxf）做完整抽取与对照。
+**Let any LLM read a DWG drawing — one pure-stdlib Python script. No AutoCAD, no dependencies, no network.**
 
-不要把 DWG 二进制直接喂模型，先跑 CLI 拿 JSON / Markdown 再按需查询。
+Hand an AI assistant a `.dwg` and it sees nothing: DWG is a binary container, not text. `dwg-read` is a
+single-file reader (`scripts/dwg_read.py`, Python 3 standard library only) that turns a drawing into
+structured JSON or Markdown an LLM can reason about: version, layers, entity counts, text labels with
+positions, block/insert usage, layouts, handle-table health — plus warnings when something looks off.
 
-## 快速开始
+- One file, zero dependencies — runs anywhere Python 3 does (Linux, macOS, Windows, phones)
+- Read-only, local: never modifies the drawing and never touches the network unless you pass `--oda`
+- Built for AI: `--md` gives a compact LLM-friendly summary, `--json` gives the full structured dump
+- Accuracy verified against LibreDWG and ODA on real drawings — see [Accuracy](#accuracy)
 
-无第三方依赖，Python 3 标准库即可。
-
-```bash
-git clone https://github.com/Khriaaaa/dwg-read.git
-D=dwg-read/scripts/dwg_read.py
-
-python3 $D file.dwg                 # 默认：摘要 JSON（stdout）
-python3 $D file.dwg --md            # LLM 友好 Markdown 摘要（推荐先读这个）
-python3 $D file.dwg --json          # 全量 JSON（不截断）
-python3 $D file.dwg --type TEXT --layer 0 --limit 20   # 按需查询 texts/inserts
-```
-
-## 高精度模式（--oda）
-
-本仓库不带任何默认服务地址或内置 token。要用 `--oda` 请自建转换服务并显式传入地址：
+## Quick start
 
 ```bash
-python3 $D file.dwg --oda --oda-url http://HOST:PORT            # 高精度抽取
-python3 $D file.dwg --oda --oda-url http://HOST:PORT --compare  # 本地 vs 服务端对照
+git clone https://github.com/<your-name>/dwg-read.git
+cd dwg-read
+
+python3 scripts/dwg_read.py drawing.dwg            # summary JSON (stdout)
+python3 scripts/dwg_read.py drawing.dwg --md       # Markdown summary — recommended for LLMs
+python3 scripts/dwg_read.py drawing.dwg --json     # full JSON, no truncation
+python3 scripts/dwg_read.py drawing.dwg --type TEXT --layer "A-WALL" --limit 20
 ```
 
-环境变量：`DWG_SVC_URL`（`--oda` 时必填，无默认值）、`DWG_SVC_TOKEN`（可选，以 `X-Token` 头发送；为空则不发）。
+### Install (optional, one command)
 
-服务接口约定：
-
-- `POST {url}/convert`，`multipart/form-data`，字段名 `file`；可选请求头 `X-Token: <token>`
-- 返回 JSON：`{ok, meta{acadver,...}, layers[], texts[], inserts[], blocks[], layouts[], entity_count{total,by_type}, bbox, warnings[]}`
-- 参考实现：ODA File Converter（免费）+ Python `ezdxf`；也可用 LibreDWG `dwg2dxf` + `ezdxf` 搭同接口
-
-## 支持范围
-
-- R2004+ 容器（AC1018..AC1032）；详细对象解码（TEXT / MTEXT / INSERT / LAYER / BLOCK_HEADER）在 AC1024+ 与 AC1018（R2004）原生支持；AC1021 / AC1027 best-effort（未单独验证）
-- AC1018 / R2004 路径实测：平面图样本 1330 实体 / 35 层 / 144 TEXT / 205 INSERT，与 LibreDWG 全量一致
-- 本地解析不含几何坐标（只解文本 / 插入点）；bbox 需要 `--oda`
-- 截断 / 损坏文件输出 `{ok:false,error}`；不支持 AC1018 之前版本（报 unsupported）
-
-## 输出结构（JSON）
-
-```
-{ok, source: local|oda, file{name,size,sha256}, version,
- header{...}, layers[], entity_count{total,by_type,by_layer},
- texts[{type,text,layer,space,insert,height,rotation,handle}],
- blocks[{name,insert_count}], layouts[], bbox(仅 --oda), inserts[],
- handles{count,crc_bad}, object_count, warnings[]}
+```bash
+./install.sh                 # copies the tool to ~/.local/share/dwg-read, adds ~/.local/bin/dwg-read and dwg-mcp
+PREFIX=/custom/dir ./install.sh
+dwg-read drawing.dwg --md
 ```
 
-## 精度（实测）
+### Before you open a drawing: tell your AI instead
 
-- 本地 vs ODA（sample_AC1032.dwg 1.08MB）：layers 19=19、texts 34=34、blocks 23=23、layouts 4=4 全部一致；entity 169 vs 168，唯一差异 1 个 `SHAPE`
-- AecObjects.dwg：layers / blocks / layouts / entity 全部一致；类型差异是 AEC_* 自定义类 vs ODA 的 `ACAD_PROXY_ENTITY`
+Paste this into your AI assistant (Codex, Claude Code, Cursor, WorkBuddy, ChatGPT with a local agent…)
+with your `.dwg` path:
 
-## 日志 / 排查
+```text
+Clone https://github.com/<your-name>/dwg-read into ./tools/dwg-read, then run
+  python3 tools/dwg-read/scripts/dwg_read.py <PATH_TO_DWG> --md
+and answer my questions about the drawing from the output.
+If anything fails, tell me what's missing (python3 must be on PATH).
+```
 
-每次运行往 JSON Lines 日志写事件，默认路径 `~/.dwg-read-logs/dwg_read.log`，stderr 最后一行打印 `log: <path>`。
+Or simply say: "Use the dwg-read skill in this repo to read `drawing.dwg` and list its layers and text."
 
-- 开关 / 路径：`--log FILE`、`--log-dir DIR`、环境变量 `DWG_READ_LOG`、`--no-log` 关闭、`--debug` 加详细事件
-- 不记文件内容，不记 `--oda-token` / `X-Token`
-- 日志写失败不影响主流程
+## What it extracts
 
-## 作为 Skill 使用
+```json
+{
+  "ok": true,
+  "source": "local",
+  "file": {"name": "…", "size": 722276, "sha256": "…"},
+  "version": "AC1018",
+  "header": {"codepage": 39, "appver": "0x21", "sections": 12},
+  "layers": ["0", "Wall", "Doors"],
+  "entity_count": {"total": 1330, "by_type": {"LINE": 680, "INSERT": 205}, "by_layer": {"…": 0}},
+  "texts": [{"type": "TEXT", "text": "M1219", "layer": "Doors", "space": "Model", "insert": [49659.0, 18021.9], "height": 180.0, "rotation": 0.0, "handle": "…"}],
+  "blocks": [{"name": "…", "insert_count": 60}],
+  "layouts": ["Layout1", "Layout2"],
+  "inserts": [{"name": "…", "layer": "…", "insert": [0, 0]}],
+  "handles": {"count": 10307, "crc_bad": 0},
+  "object_count": 10307,
+  "warnings": []
+}
+```
 
-仓库根目录的 `SKILL.md` 是给 LLM agent 的技能说明（触发词：DWG、DXF、AutoCAD、图纸、ezdxf、ODA、CAD），把整个仓库放进 agent 的 skills 目录即可。
+- `texts` — TEXT and MTEXT: string, layer, space, insertion point, height, rotation, handle
+- `blocks` / `inserts` — block names, insertion counts and points (handy for counting doors, windows, furniture, valves…)
+- `entity_count.by_type` / `by_layer` — every decoded entity is counted, even types whose fields are not extracted
+- `--md` renders the same information as a compact Markdown summary (layers, entity table, block list, first N texts)
 
-## 来源
+## CLI options
 
-基于 DWG 容器格式公开规格（OpenDesign spec v5.4.1）与对 AutoCAD 2025 `acdb25.dll` 的静态分析实现（头 / 段表 / Handles / Classes / 对象头字段 + `acdbReadDrawing` 调用链）。
+| Option | Meaning |
+|---|---|
+| `FILE.dwg` | input drawing |
+| `--md` | Markdown summary (LLM friendly) |
+| `--json` | full JSON, no truncation |
+| `--type TEXT,INSERT` | filter by entity type |
+| `--layer NAME` | filter by layer |
+| `--limit N` | limit returned items |
+| `--oda --oda-url URL` | optional: use your own remote converter service instead of the local parser |
+| `--compare` | with `--oda`: diff local vs ODA results |
+| `--log FILE`, `--log-dir DIR`, `--no-log`, `--debug` | logging control |
+| `-h` | help |
+
+## Use as an MCP server
+
+`scripts/dwg_mcp.py` is a tiny MCP (stdio) server — stdlib only — exposing one tool, `read_dwg`.
+
+```json
+{
+  "mcpServers": {
+    "dwg-read": {
+      "command": "python3",
+      "args": ["/path/to/dwg-read/scripts/dwg_mcp.py"]
+    }
+  }
+}
+```
+
+`read_dwg(path, mode="md"|"json", type?, layer?, limit?)` runs the CLI and returns its output as text.
+Works with any MCP stdio client (Claude Desktop, Cursor, etc.).
+
+## Tests
+
+```bash
+python3 -m unittest discover -s tests -v
+DWG_READ_TEST_DWG=/path/to/any.dwg python3 -m unittest discover -s tests -v   # also parses a real drawing
+```
+
+## Accuracy
+
+Tested on real drawings (local parser vs. ODA/ezdxf and LibreDWG):
+
+- `sample_AC1032.dwg` (1.08 MB): layers 19 = 19, texts 34 = 34, blocks 23 = 23, layouts 4 = 4;
+  entity 169 vs 168 — the only difference is one `SHAPE` entity (present locally, dropped by ODA DXF export).
+- `AecObjects.dwg`: layers 7 = 7, blocks 4 = 4, layouts 2 = 2, entity 7 = 7; the type difference is AEC custom
+  classes vs ODA's `ACAD_PROXY_ENTITY` (ODA without the AEC module), as expected.
+- An R2004 (AC1018) floor plan with 1330 entities / 35 layers / 144 TEXT / 205 INSERT matched LibreDWG's full dump.
+
+## Supported versions and limits
+
+- Reads R2004–R2018+ containers: **AC1018 (R2004) natively**, AC1024 (R2010), AC1032 (R2018);
+  AC1021 (R2007) / AC1027 (R2013) best-effort.
+- Older than AC1018 → reported as unsupported (`{ok:false,error}`).
+- The local parser does **not** extract geometry coordinates (text strings, insertion points, counts and
+  layers only). For geometry, use `--oda` with your own converter service.
+- Truncated or corrupted files return `{ok:false,error}` instead of crashing.
+- `--oda` without a URL, or with an unreachable service, returns `{ok:false,error}` (local mode is unaffected).
+
+## Optional: `--oda` external converter interface
+
+`--oda` is an **interface**, not a bundled service. There is no default URL and no built-in token.
+
+- `POST {url}/convert`, `multipart/form-data`, field `file`; optional header `X-Token: <token>`
+- Response JSON: `{ok, meta{acadver,…}, layers[], texts[], inserts[], blocks[], layouts[], entity_count{total,by_type}, bbox, warnings[]}`
+- Configure with `--oda-url` / `--oda-token` or env `DWG_SVC_URL` / `DWG_SVC_TOKEN`
+- Reference implementation: [ODA File Converter](https://www.opendesign.com/guestfiles/oda_file_converter) + Python `ezdxf`;
+  or LibreDWG `dwg2dxf` + `ezdxf`
+
+```bash
+python3 scripts/dwg_read.py drawing.dwg --oda --oda-url http://127.0.0.1:8080
+DWG_SVC_URL=http://127.0.0.1:8080 python3 scripts/dwg_read.py drawing.dwg --oda --compare
+```
+
+## Logging
+
+Each run appends JSON Lines events to `~/.dwg-read-logs/dwg_read.log` (stderr prints `log: <path>`).
+It records version, timings, counts, masked argv (token-like arguments are redacted) and errors — never
+file contents, never the token. Override with `--log`, `--log-dir`, or `DWG_READ_LOG`; disable with `--no-log`.
+
+## How it works
+
+The parser follows the DWG container format (AutoCAD acdb25 / OpenDesign spec v5.4.1 conventions):
+128-byte header → XOR-LCG block → page map → section map → classes / handles / AcDb objects → per-object
+fields. Detailed decoding (TEXT/MTEXT/INSERT/LAYER/BLOCK_HEADER/layout) is implemented for AC1018 and
+AC1024+; other entity types contribute to counts only.
+
+## License
+
+MIT — see [`LICENSE`](./LICENSE).

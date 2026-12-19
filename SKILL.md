@@ -1,6 +1,6 @@
 ---
 name: dwg-read
-version: 0.2.3
+version: 0.2.4
 description: "目的：让任何 LLM 精准读 DWG 图纸——本地纯标准库解析器（头/段表/Handles/对象/文本/块）出结构化 JSON/Markdown；可选 --oda 对接任意自建高精度转换服务（ODA+ezdxf）做完整抽取与对照。口语：读 DWG、DWG 转 JSON、CAD 图纸解析、查图层文字块。"
 triggers: DWG,DXF,AutoCAD,图纸,ezdxf,ODA,CAD
 ---

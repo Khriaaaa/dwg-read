@@ -43,7 +43,7 @@ import urllib.request
 import uuid
 from collections import Counter, defaultdict
 
-APP_VERSION = "0.2.3"
+APP_VERSION = "0.2.4"
 DEFAULT_ODA_URL = os.environ.get("DWG_SVC_URL", "")
 DEFAULT_ODA_TOKEN = os.environ.get("DWG_SVC_TOKEN", "")
 
@@ -1666,7 +1666,27 @@ def apply_filters(data, types=None, layer=None, limit=None):
     return res
 
 
+def _query_to_markdown(d):
+    """Markdown for the filtered query shape returned by apply_filters()."""
+    q = d.get('query') or {}
+    f = d.get('file') or {}
+    L = [f"# DWG 查询 — {f.get('name', '?')}", '']
+    L.append(f"- 文件: {f.get('name')} · 来源: {d.get('source')} · 筛选: "
+             f"type={q.get('type')} layer={q.get('layer')} limit={q.get('limit')} · 命中 {d.get('count')} 条")
+    L.append('')
+    for it in d.get('items', []):
+        if it.get('type'):
+            ins = it.get('insert') or [None, None]
+            L.append(f"- [{it.get('type')}] L={it.get('layer')} ({it.get('space')}) @({ins[0]},{ins[1]}) "
+                     f"h={it.get('height')} :: {str(it.get('text', '')).replace(chr(10), ' / ')[:200]}")
+        else:
+            L.append(f"- [INSERT] {it.get('name')} L={it.get('layer')} @{it.get('insert')}")
+    return '\n'.join(L)
+
+
 def to_markdown(d):
+    if 'items' in d and 'entity_count' not in d:
+        return _query_to_markdown(d)
     L = []
     f = d.get('file', {})
     L.append(f"# DWG 摘要 — {f.get('name', '?')}")
