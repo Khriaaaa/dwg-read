@@ -5,8 +5,7 @@ Input : a .dwg file (R2004+ containers: AC1018/AC1021/AC1024/AC1027/AC1032;
         detailed objects are decoded for AC1024+ and AC1018/R2004; AC1021/AC1027 best effort).
 Output: structured JSON (default summary, --json full) or Markdown (--md).
 
-Built from the S36 reverse-engineering of AutoCAD 2025's acdb25.dll
-(OpenDesign spec v5.4.1 conventions):
+Built from the DWG container format (AutoCAD acdb25 / OpenDesign spec v5.4.1 conventions):
   128B header + 0x6C XOR-LCG block -> page map / section map -> sections
   AcDb:Header / Classes / Handles / AcDbObjects -> handles -> objects
   -> object common header (MS/MC/OT/H/EED) -> per-type fields.
@@ -16,14 +15,14 @@ Usage:
   python3 dwg_read.py FILE.dwg --json              # full JSON
   python3 dwg_read.py FILE.dwg --md                # LLM-friendly markdown
   python3 dwg_read.py FILE.dwg --type TEXT --layer 0 --limit 20
-  python3 dwg_read.py FILE.dwg --oda               # remote dwg-svc (ODA+ezdxf)
-  python3 dwg_read.py FILE.dwg --oda --compare     # local vs ODA check
-  --oda-url URL   (env DWG_SVC_URL,   default http://localhost:18877)
-  --oda-token T   (env DWG_SVC_TOKEN, default built-in service token)
+  python3 dwg_read.py FILE.dwg --oda --oda-url URL  # optional remote converter service (user-supplied)
+  python3 dwg_read.py FILE.dwg --oda --oda-url URL --compare   # local vs ODA check
+  --oda-url URL   (env DWG_SVC_URL; required for --oda, no default)
+  --oda-token T   (env DWG_SVC_TOKEN; optional, sent as X-Token)
 
 Notes:
   * Local parser is read-only, pure stdlib, no network unless --oda.
-  * For pixel-accurate geometry use --oda (ODA File Converter 27.11 + ezdxf).
+  * For pixel-accurate geometry use --oda against your own converter service (e.g. ODA File Converter + ezdxf).
   * Object field decoding covers TEXT/MTEXT/INSERT/LAYER/BLOCK_HEADER/LAYOUT
     for AC1024+; other types contribute to counts (by_type/by_layer) only.
 """
@@ -44,8 +43,8 @@ import urllib.request
 import uuid
 from collections import Counter, defaultdict
 
-APP_VERSION = "0.2.2"
-DEFAULT_ODA_URL = os.environ.get("DWG_SVC_URL", "http://localhost:18877")
+APP_VERSION = "0.2.3"
+DEFAULT_ODA_URL = os.environ.get("DWG_SVC_URL", "")
 DEFAULT_ODA_TOKEN = os.environ.get("DWG_SVC_TOKEN", "")
 
 # ============================================================================
@@ -820,7 +819,7 @@ def _pick_layout_name(strs):
 
 
 # ============================================================================
-# 4. Classes section parser (R2010+ layout; same as S36 tested code)
+# 4. Classes section parser (R2010+ layout)
 # ============================================================================
 def _decode_legacy_str(raw, codepage=None):
     """R2004 Class/TV strings: single-byte codepage bytes (GBK etc.)."""
@@ -1487,7 +1486,7 @@ def read_local(path, max_texts=None, max_inserts=None):
 
 
 # ============================================================================
-# 8. Remote high-precision path: dwg-svc (ODA File Converter + ezdxf)
+# 8. Remote high-precision path: user-supplied converter service (ODA File Converter + ezdxf)
 # ============================================================================
 def _safe_url(u):
     """Strip token-like query params before logging a URL."""
@@ -1495,7 +1494,9 @@ def _safe_url(u):
 
 
 def call_oda(path, url=None, token=None, timeout=180):
-    url = (url or DEFAULT_ODA_URL).rstrip('/')
+    url = (url or DEFAULT_ODA_URL or '').rstrip('/')
+    if not url:
+        raise ValueError('--oda requires a service URL: pass --oda-url or set DWG_SVC_URL')
     token = token if token is not None else DEFAULT_ODA_TOKEN
     target = f'{url}/convert'
     t0 = time.perf_counter()
@@ -1516,7 +1517,8 @@ def call_oda(path, url=None, token=None, timeout=180):
         ).encode() + payload + f'\r\n--{boundary}--\r\n'.encode()
         req = urllib.request.Request(target, data=body, method='POST')
         req.add_header('Content-Type', f'multipart/form-data; boundary={boundary}')
-        req.add_header('X-Token', token)
+        if token:
+            req.add_header('X-Token', token)
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             status = getattr(resp, 'status', None)
             raw = resp.read().decode('utf-8')
@@ -1549,7 +1551,7 @@ def normalize_oda(oda, local_file=None, local_version=None):
         })
     return {
         'ok': bool(oda.get('ok', True)),
-        'source': 'oda (dwg-svc: ODA File Converter + ezdxf)',
+        'source': 'oda (remote converter service)',
         'file': local_file or oda.get('file'),
         'version': (oda.get('meta') or {}).get('acadver') or local_version,
         'header': oda.get('meta', {}),
@@ -1729,10 +1731,10 @@ def main(argv=None):
     ap.add_argument('--type', help='filter: object types, e.g. TEXT,MTEXT,INSERT')
     ap.add_argument('--layer', help='filter: layer name')
     ap.add_argument('--limit', type=int, help='filter: max items')
-    ap.add_argument('--oda', action='store_true', help='use remote dwg-svc (ODA+ezdxf) instead of local parse')
+    ap.add_argument('--oda', action='store_true', help='use a remote converter service (ODA+ezdxf) instead of local parse')
     ap.add_argument('--compare', action='store_true', help='with --oda: compare local vs ODA')
-    ap.add_argument('--oda-url', default=DEFAULT_ODA_URL)
-    ap.add_argument('--oda-token', default=DEFAULT_ODA_TOKEN)
+    ap.add_argument('--oda-url', default=None, help='converter service base URL (default: env DWG_SVC_URL)')
+    ap.add_argument('--oda-token', default=None, help='optional token sent as X-Token (default: env DWG_SVC_TOKEN)')
     ap.add_argument('--log', help='JSON Lines log file (default ~/.dwg-read-logs/dwg_read.log)')
     ap.add_argument('--log-dir', help='log directory (writes dwg_read.log inside)')
     ap.add_argument('--no-log', action='store_true', help='disable logging')
