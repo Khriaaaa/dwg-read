@@ -21,7 +21,7 @@ positions, block/insert usage, layouts, handle-table health — plus warnings wh
 ## Quick start
 
 ```bash
-git clone https://github.com/<your-name>/dwg-read.git
+git clone https://github.com/Khriaaaa/dwg-read.git
 cd dwg-read
 
 python3 scripts/dwg_read.py drawing.dwg            # summary JSON (stdout)
@@ -44,7 +44,7 @@ Paste this into your AI assistant (Codex, Claude Code, Cursor, WorkBuddy, ChatGP
 with your `.dwg` path:
 
 ```text
-Clone https://github.com/<your-name>/dwg-read into ./tools/dwg-read, then run
+Clone https://github.com/Khriaaaa/dwg-read into ./tools/dwg-read, then run
   python3 tools/dwg-read/scripts/dwg_read.py <PATH_TO_DWG> --md
 and answer my questions about the drawing from the output.
 If anything fails, tell me what's missing (python3 must be on PATH).

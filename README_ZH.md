@@ -14,7 +14,7 @@ handle 表健康度，发现问题时带 warnings。
 ## 快速开始
 
 ```bash
-git clone https://github.com/<your-name>/dwg-read.git
+git clone https://github.com/Khriaaaa/dwg-read.git
 cd dwg-read
 
 python3 scripts/dwg_read.py drawing.dwg            # 摘要 JSON（stdout）
@@ -36,7 +36,7 @@ dwg-read drawing.dwg --md
 把这段发给你的 AI 助手（Codex / Claude Code / Cursor / WorkBuddy / ChatGPT 本地 agent…），并把 `.dwg` 路径给它：
 
 ```text
-把 https://github.com/<your-name>/dwg-read clone 到 ./tools/dwg-read，然后运行
+把 https://github.com/Khriaaaa/dwg-read clone 到 ./tools/dwg-read，然后运行
   python3 tools/dwg-read/scripts/dwg_read.py <DWG 路径> --md
 再根据输出回答我关于这张图纸的问题。
 如果失败，告诉我缺什么（python3 要在 PATH 里）。

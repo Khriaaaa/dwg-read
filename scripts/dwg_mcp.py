@@ -39,6 +39,12 @@ TOOLS = [
             },
             "required": ["path"],
         },
+        "annotations": {
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
     }
 ]
 
