@@ -16,7 +16,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 CLI = os.path.join(HERE, "dwg_read.py")
 SERVER_NAME = "dwg-read"
-SERVER_VERSION = "0.2.4"
+SERVER_VERSION = "1.2.0"
 PROTOCOL_VERSION = "2024-11-05"
 
 TOOLS = [

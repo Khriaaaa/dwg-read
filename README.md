@@ -169,3 +169,7 @@ AC1024+; other entity types contribute to counts only.
 ## License
 
 MIT — see [`LICENSE`](./LICENSE).
+
+## T20 / AutoCAD 2024 research pack (1.2.0)
+
+`research/t20/` holds the merged reverse-engineering pack: pure-stdlib parser tools for AC1024–AC1032, 49 TCH_* custom-class object parsers, the TgDataEncrypt codec, principle/spec notes and a real sample drawing. TCH sweep verification closes 49/49 on the sample. See `research/t20/README.txt`.

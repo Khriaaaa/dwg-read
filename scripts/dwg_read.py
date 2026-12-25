@@ -43,7 +43,7 @@ import urllib.request
 import uuid
 from collections import Counter, defaultdict
 
-APP_VERSION = "0.2.4"
+APP_VERSION = "1.2.0"
 DEFAULT_ODA_URL = os.environ.get("DWG_SVC_URL", "")
 DEFAULT_ODA_TOKEN = os.environ.get("DWG_SVC_TOKEN", "")
 

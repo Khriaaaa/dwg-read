@@ -153,3 +153,7 @@ DWG_SVC_URL=http://127.0.0.1:8080 python3 scripts/dwg_read.py drawing.dwg --oda 
 ## 许可
 
 MIT —— 见 [`LICENSE`](./LICENSE)。
+
+## 天正 T20 / AutoCAD 2024 研究包（1.2.0）
+
+`research/t20/` 是并入的逆向成果包：AC1024–AC1032 纯标准库解析工具、49 个 TCH_* 自定义类对象解析器、TgDataEncrypt 编解码、原理与规格笔记和真实样本。样本上 TCH 全量校验 49/49 闭合。见 `research/t20/README.txt`。
