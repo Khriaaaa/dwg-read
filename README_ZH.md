@@ -11,6 +11,8 @@ handle 表健康度，发现问题时带 warnings。
 - 为 AI 设计：`--md` 给紧凑的 Markdown 摘要，`--json` 给完整结构化 JSON
 - 与 LibreDWG、ODA 做过实测对照（见「精度」）
 
+**当前版本：1.2.0**（2026-12-25）—— 见 [CHANGELOG](./CHANGELOG.md)
+
 ## 快速开始
 
 ```bash
@@ -150,10 +152,22 @@ DWG_SVC_URL=http://127.0.0.1:8080 python3 scripts/dwg_read.py drawing.dwg --oda 
 128 字节头 → XOR-LCG 块 → page map → section map → Classes / Handles / AcDb 对象 → 逐对象字段。
 详细解码（TEXT/MTEXT/INSERT/LAYER/BLOCK_HEADER/LAYOUT）覆盖 AC1018 与 AC1024+，其余实体只计数。
 
-## 许可
-
-MIT —— 见 [`LICENSE`](./LICENSE)。
-
 ## 天正 T20 / AutoCAD 2024 研究包（1.2.0）
 
 `research/t20/` 是并入的逆向成果包：AC1024–AC1032 纯标准库解析工具、49 个 TCH_* 自定义类对象解析器、TgDataEncrypt 编解码、原理与规格笔记和真实样本。样本上 TCH 全量校验 49/49 闭合。见 `research/t20/README.txt`。
+
+样本实测：`TZ_native4.dwg` 读出 80 图层 / 150 实体 / 907 handles，TCH 校验 49/49 闭合。
+
+## 仓库结构
+
+```
+scripts/dwg_read.py   主解析器（CLI）
+scripts/dwg_mcp.py    MCP stdio 服务（read_dwg，带工具注解）
+research/t20/         天正 T20 / AutoCAD 2024 逆向包
+tests/                unittest（16 用例）
+SKILL.md              Agent 技能说明
+```
+
+## 许可
+
+MITNC-1.0（MIT + NO CLAUDE）—— 见 [`LICENSE`](./LICENSE)。

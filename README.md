@@ -18,6 +18,8 @@ positions, block/insert usage, layouts, handle-table health — plus warnings wh
 - Built for AI: `--md` gives a compact LLM-friendly summary, `--json` gives the full structured dump
 - Accuracy verified against LibreDWG and ODA on real drawings — see [Accuracy](#accuracy)
 
+**Current version: 1.2.0** (2026-12-25) — see [CHANGELOG](./CHANGELOG.md)
+
 ## Quick start
 
 ```bash
@@ -166,10 +168,22 @@ The parser follows the DWG container format (AutoCAD acdb25 / OpenDesign spec v5
 fields. Detailed decoding (TEXT/MTEXT/INSERT/LAYER/BLOCK_HEADER/layout) is implemented for AC1018 and
 AC1024+; other entity types contribute to counts only.
 
-## License
-
-MIT — see [`LICENSE`](./LICENSE).
-
 ## T20 / AutoCAD 2024 research pack (1.2.0)
 
 `research/t20/` holds the merged reverse-engineering pack: pure-stdlib parser tools for AC1024–AC1032, 49 TCH_* custom-class object parsers, the TgDataEncrypt codec, principle/spec notes and a real sample drawing. TCH sweep verification closes 49/49 on the sample. See `research/t20/README.txt`.
+
+Verified on the sample: `TZ_native4.dwg` reads as 80 layers / 150 entities / 907 handles, TCH sweep 49/49 closed.
+
+## Repository layout
+
+```
+scripts/dwg_read.py   main parser (CLI)
+scripts/dwg_mcp.py    MCP stdio server (read_dwg, with tool annotations)
+research/t20/         T20 / AutoCAD 2024 reverse-engineering pack
+tests/                unittest (16 cases)
+SKILL.md              agent skill description
+```
+
+## License
+
+MITNC-1.0 (MIT + NO CLAUDE) — see [`LICENSE`](./LICENSE).
